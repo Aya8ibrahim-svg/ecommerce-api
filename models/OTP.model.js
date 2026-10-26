@@ -9,18 +9,17 @@ const otpSchema = new mongoose.Schema(
         type: String,
         required: true,
     },
-    expriesAt:{
+    expiresAt:{
         type: Date,
         required: true,
     },
-    userDate:{
+    userData:{
         type: Object,
-        required:false,
     },
 },
     {
       timestamps:true,
     }
 );
-const OTP = mongoose.modle( 'OTP', otpSchema);
+const OTP = mongoose.model( 'OTP', otpSchema);
 module.exports = OTP;
