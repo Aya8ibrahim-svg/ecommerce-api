@@ -1,15 +1,15 @@
 
 
 
-import dotenv from "dotenv";
+const dotenv = require("dotenv");
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 const app = express();
 
-dotenv.config();
 
+dotenv.config();
 app.use(cors());
 app.use(morgan("dev"));
 app.use(express.json());
@@ -21,6 +21,6 @@ app.get("/",(req,res) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT,() => {
-    console.log(`Sever running on port ${PORT}`);
+    console.log(`Server running on port ${PORT}`);
     
 }) 
