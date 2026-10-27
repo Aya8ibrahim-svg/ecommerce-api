@@ -59,9 +59,6 @@ const userSchema = new Schema(
     address: {
       type: [String],
     },
-    wishlist: {
-      type: [mongoose.Schema.Types.ObjectId],
-    },
     isVerified: {
       type: Boolean,
       default: false,
