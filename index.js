@@ -11,9 +11,14 @@ app.use(morgan("dev"));
 app.use(express.json());
 app.use(cookieParser());
 
+const errorHandler=require("./middleware/errorHandler")
+
 app.get("/",(req,res) => {
     res.json({message: "API is running"})
 });
+
+///Error Handling
+app.use(errorHandler)
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT,() => {
