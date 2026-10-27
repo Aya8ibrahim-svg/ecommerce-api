@@ -1,7 +1,39 @@
 
 const mongoose = require("mongoose");
 
+const couponSchema = new mongoose.Schema(
+    {
+        code: {
+            type: String,
+            uppercase: true,
+            trim: true
+        },
 
+        discountType: {
+            type: String,
+            enum: ["percentage", "fixed"]
+        },
+
+        discountValue: {
+            type: Number,
+            min: [0, "Discount value cannot be negative"],
+
+            validate: [
+                {
+                    validator: Number.isFinite,
+                    message: "Discount value must be a finite number"
+                },
+                {
+                    validator: function (value) {
+                        return this.discountType !== "percentage" || value <= 100;
+                    },
+                    message: "Percentage discount cannot exceed 100%"
+                }
+            ]
+        }
+    },
+    { _id: false }
+);
 const cartSchema = new mongoose.Schema({
     user: {
         type: mongoose.Schema.Types.ObjectId,
@@ -10,63 +42,72 @@ const cartSchema = new mongoose.Schema({
         unique: true
     },
 
-    items: [{
-        product: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Product",
-            required: true
+    items: {
+        type: [{
+            product: {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "Product",
+                required: true
+            },
+            name: {
+                type: String,
+                required: true,
+                trim: true
+            },
+            quantity: {
+                type: Number,
+                required: true,
+                min: [1, "Quantity must be at least 1"],
+                validate: {
+                    validator: Number.isInteger,
+                    message: "Quantity must be an integer"
+                }
+            },
+            price: {
+                type: Number,
+                required: true,
+                min: [0, "Price cannot be negative"],
+                validate: {
+                    validator: Number.isFinite,
+                    message: "Price must be a finite number"
+                }
+            },
+            image: {
+                type: String,
+                required: true,
+                trim: true
+            }
+        }],
+        validate: {
+            validator: function (items) {
+                const productIds = items.map(item =>
+                    item.product?.toString()
+                );
 
-        },
-        name: {
-            type: String,
-            required: true,
-            trim: true
-        },
-        quantity: {
-            type: Number,
-            required: true,
-            min: 1,
-            validate: {
-                validator: Number.isInteger,
-                message: "Quantity must be an integer"
-            }
-        },
-        price: {
-            type: Number,
-            required: true,
-            min: [0, "Price cannot be negative"],
-            validate: {
-                validator: Number.isFinite,
-                message: "Price must be a finite number"
-            }
-        },
-        image: {
-            type: String,
-            required: true,
-            trim: true
+                return new Set(productIds).size === productIds.length;
+            },
+            message: "Duplicate products are not allowed in the cart"
         }
-    }],
+    },
     coupon: {
-        code: {
-            type: String,
-            uppercase: true,
-            trim: true
-        },
-        discountType: {
-            type: String,
-            enum: ["percentage", "fixed"]
-        },
-        discountValue: {
-            type: Number,
-            min: [0, "Discount value cannot be negative"]
-        }
+        type: couponSchema,
+        default: undefined
     }
 
 
+
+
 }, {
+    timestamps: true,
     toJSON: { virtuals: true },
     toObject: { virtuals: true }
 });
+
+
+
+function roundMoney(amount) {
+    return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
 
 
 
@@ -82,7 +123,7 @@ cartSchema.virtual("subtotal").get(function () {
     }, 0)
 
 
-    return subtotal
+    return roundMoney(subtotal);
 })
 
 cartSchema.virtual("discountAmount").get(function () {
@@ -102,12 +143,11 @@ cartSchema.virtual("discountAmount").get(function () {
 
     } else if (this.coupon.discountType === "fixed") {
         discountAmount = discountValue;
-    } else {
-        discountAmount = 0;
-
     }
 
-    return Math.min(Math.max(discountAmount, 0), subtotal);
+    discountAmount = Math.min(Math.max(discountAmount, 0), subtotal);
+
+    return roundMoney(discountAmount);
 
 })
 
@@ -120,7 +160,7 @@ cartSchema.virtual("total").get(function () {
 
 
 
-    return total
+    return roundMoney(total);
 
 })
 
