@@ -30,7 +30,7 @@ const resetPasswordSchema = new Schema(
   },
 );
 
-resetPasswordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+resetPasswordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 
 const ResetPassword = mongoose.model("ResetPassword", resetPasswordSchema);
 module.exports = ResetPassword;
