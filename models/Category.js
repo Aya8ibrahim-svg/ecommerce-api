@@ -1,3 +1,4 @@
+
 const mongoose = require('mongoose');
 const slugPlugin = require('./plugins/slugPlugin');
 
@@ -11,17 +12,20 @@ const categorySchema = new Schema(
       trim: true,
       minlength: [2, 'Category name must be at least 2 characters'],
       maxlength: [100, 'Category name cannot exceed 100 characters'],
+
     },
 
     description: {
       type: String,
       trim: true,
-      maxlength: [500, 'Description cannot exceed 500 characters'],
+     maxlength: [500, 'Description cannot exceed 500 characters'],
+
     },
 
     image: {
       type: String,
       trim: true,
+
       validate: {
         validator(value) {
           // Allow empty/null (image is optional).
@@ -39,10 +43,12 @@ const categorySchema = new Schema(
         },
         message: 'image must be a valid HTTP or HTTPS URL',
       },
+
     },
 
     isActive: {
       type: Boolean,
+
       default: true,
     },
   },
@@ -177,3 +183,4 @@ categorySchema.statics.deleteOneGuarded = async function (
 };
 
 module.exports = mongoose.models.Category || mongoose.model('Category', categorySchema);
+
