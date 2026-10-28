@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "description": "E-commerce Backend API",
   "main": "index.js",
+  "type": "commonjs",
+  
   "scripts": {
     "test": "jest",
     "dev": "nodemon index.js"
@@ -14,7 +16,7 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+ 
   "bugs": {
     "url": "https://github.com/Aya8ibrahim-svg/ecommerce-api/issues"
   },
