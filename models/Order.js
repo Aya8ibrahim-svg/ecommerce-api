@@ -1,10 +1,23 @@
 const mongoose = require("mongoose");
 
+const SHIPPING_FEE = 5000;               // 50 EGP
+const FREE_SHIPPING_THRESHOLD = 100000;  // 1000 EGP
+const TAX_RATE = 0.14;
+
+const integerMoney = {
+  type: Number,
+  min: 0,
+  validate: {
+    validator: Number.isInteger, message: "{PATH} must be an integer (piasters)",
+  }
+};
+
 const orderItemSchema = new mongoose.Schema(
   {
     product: { 
         type: mongoose.Schema.Types.ObjectId, 
-        ref: "Product" 
+        ref: "Product",
+        required: true
     },
     name: { 
         type: String, 
@@ -14,14 +27,14 @@ const orderItemSchema = new mongoose.Schema(
         type: String 
     },
     price: { 
-        type: Number, 
-        required: true, 
-        min: 0 
+        ...integerMoney,
+        required: true
     },
     quantity: { 
         type: Number, 
         required: true, 
-        min: 1 
+        min: 1,
+        validate: { validator: Number.isInteger, message: "{PATH} must be a whole number" }
     },
   },
   { _id: false }
@@ -69,11 +82,11 @@ const orderSchema = new mongoose.Schema(
     transactionId: { type: String }, // Stripe PaymentIntent ID
 
     // Money
-    subtotal: { type: Number, min: 0 },
-    shippingFee: { type: Number, default: 0 },
-    tax: { type: Number, default: 0 },
-    discount: { type: Number, default: 0, min: 0 },
-    totalPrice: { type: Number, required: true },
+    subtotal: { ...integerMoney },
+    shippingFee: { ...integerMoney, default: 0 },
+    tax: { ...integerMoney, default: 0 },
+    discount: { ...integerMoney, default: 0 },
+    totalPrice: { ...integerMoney, required: true },
 
     // Lifecycle
     status: {
@@ -100,7 +113,7 @@ const orderSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-orderSchema.pre("validate", function (next) {
+orderSchema.pre("validate", function () {
   if (this.items && this.items.length > 0) {
     // subtotal
     const subtotal = this.items.reduce(
@@ -109,15 +122,15 @@ orderSchema.pre("validate", function (next) {
     );
 
     //fees, tax, total
-    const shippingFee = subtotal >= 1000 ? 0 : 50;
-    const tax = subtotal * 0.14;
-    const discount = this.discount || 0;
-    const total = subtotal + shippingFee + tax - discount;
+    const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+    const tax = Math.round(subtotal * TAX_RATE);
+    const discount = Math.min(this.discount || 0, subtotal);
 
-    this.subtotal = Number(subtotal.toFixed(2));
+    this.subtotal = subtotal;
     this.shippingFee = shippingFee;
-    this.tax = Number(tax.toFixed(2));
-    this.totalPrice = Number(Math.max(total, 0).toFixed(2));
+    this.tax = tax;
+    this.discount = discount;
+    this.totalPrice = subtotal + shippingFee + tax - discount;
   }
 
 });
