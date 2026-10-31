@@ -4,7 +4,7 @@ const errorHandler=(err,req,res,next)=>{
     console.error(err)
     res.status(err.statusCode ||500).json({
         status:err.statusText || "error",
-        message:isProduction && statusCode===500?
+        message:isProduction && err.statusCode===500?
         "Internal Server Error":
         err.message || "Internal Server Error",
         ...(isProduction ? {} :
