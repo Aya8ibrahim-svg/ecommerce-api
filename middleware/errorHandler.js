@@ -1,15 +1,14 @@
 const errorHandler=(err,req,res,next)=>{
-   
-    const isProduction=process.env.NODE_ENV ==="production"
+
+    const statusCode=err.statusCode || 500
+    const isDevelopment=process.env.NODE_ENV ==="development"
     console.error(err)
-    res.status(err.statusCode ||500).json({
+    res.status(statusCode ||500).json({
         status:err.statusText || "error",
-        message:isProduction && err.statusCode===500?
+        message:!isDevelopment && statusCode===500?
         "Internal Server Error":
         err.message || "Internal Server Error",
-        ...(isProduction ? {} :
-            {stack:err.stack}
-        )
+        ...(isDevelopment ? {stack:err.stack}: {} )
 
     })
 }
