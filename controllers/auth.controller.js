@@ -1,19 +1,20 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
-const OTP = require("../models/OTP.model");
+const ResetPasswordToken=require("../models/ResetPasswordToken")
 const AppError = require("../utils/appError");
 const asyncwrapper = require("../utils/asyncwrapper");
-const {sendEmail} = require('../utils/sendEmail');
+//TODO :uncomment after sendEmail is merged
+//const {sendEmail} = require('../utils/sendEmail');
 
-const OTP_PURPOSE="forgot-password";
+
 const OTP_EXPIRE_MINUTES=5;
 //POST /api/auth/forgotPassword/send-otp
 exports.forgotPassword = asyncwrapper(async (req, res, next) => {
   const email = req.body.email?.trim().toLowerCase();
 
   if (!email) {
-    return next(new AppError("Email is required", 400));
+    return next(new AppError("Email is required", 400,"fail"));
   }
 
   const genericResponse = {
@@ -32,15 +33,12 @@ exports.forgotPassword = asyncwrapper(async (req, res, next) => {
   const hashedOtp = await bcrypt.hash(otp, 10);
   const expiresAt = new Date(Date.now() + OTP_EXPIRE_MINUTES * 60 * 1000);
  
-  await OTP.deleteMany({email,
-    purpose:OTP_PURPOSE
-  })
+  await ResetPasswordToken.deleteMany({userId:user._id})
 
-  await OTP.create({
-    email,
-    otp:hashedOtp,
-    purpose:OTP_PURPOSE,
-    expiresAt
+  await ResetPasswordToken.create({
+    userId:user._id,
+    tokenHashed:hashedOtp,
+    expiresAt,
   })
   
      const emailHtml = `
@@ -53,17 +51,18 @@ exports.forgotPassword = asyncwrapper(async (req, res, next) => {
       <p>If you did not request this, you can ignore this email.</p>
     </div>`;
 
-     try {
-    await sendEmail({
-      to: user.email,
-      subject: "Password Reset Code",
-      html: emailHtml,
-    });
+     try { 
+    // TODO: uncomment after sendEmail is merged
+    // await sendEmail({
+    //   to: user.email,
+    //   subject: "Password Reset Code",
+    //   html: emailHtml,
+    // });
   } catch (err) {
-    await OTP.deleteMany({ email, purpose: OTP_PURPOSE });
+    await ResetPasswordToken.deleteMany({userId:user._id });
     return next(new AppError("Failed to send verification email", 500, "error"));
   }
     
-    res.status(200).json(genericResponse);
+   return res.status(200).json(genericResponse);
 
 })
