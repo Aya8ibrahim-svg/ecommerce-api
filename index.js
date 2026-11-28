@@ -23,6 +23,13 @@ app.get("/",(req,res) => {
     res.json({message: "API is running"})
 });
 
+//ROUTES
+
+const authRoutes=require("./routes/auth.routes")
+
+
+app.use("/api/auth",authRoutes);
+
 
 
 ///Error Handling
