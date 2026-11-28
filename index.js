@@ -8,6 +8,7 @@ const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 const connectDB = require("./DB/connection.js");
 const errorHandler=require("./middleware/errorHandler")
+const authRoutes = require('./routes/auth_routes');
 const app = express();
 
 
@@ -27,7 +28,7 @@ app.get("/",(req,res) => {
 
 ///Error Handling
 app.use(errorHandler)
-
+app.use('/auth', authRoutes);
 
 const startServer = async () => {
   try {
