@@ -23,6 +23,12 @@ app.get("/", (req, res) => {
 app.use("/auth", otpRoutes);
 app.use("/auth", authRoutes);
 
+
+//ROUTES
+const forgotPasswordRoutes = require("./routes/auth.routes");
+
+app.use("/api/auth", forgotPasswordRoutes);
+
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
