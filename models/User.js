@@ -109,7 +109,13 @@ const userSchema = new Schema(
 
 userSchema.pre("save", async function () {
   const user = this;
+
   if (!user.isModified("password")) return;
+
+  // During OTP verification, passwordHash has already been generated with
+  // bcrypt. Hashing it again would make the original password unusable.
+  if (user.$locals.passwordIsHashed) return;
+
   user.password = await bcryptjs.hash(user.password, 12);
 });
 

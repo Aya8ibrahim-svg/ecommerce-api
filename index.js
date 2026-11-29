@@ -1,13 +1,10 @@
-
-
-
 const dotenv = require("dotenv");
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 const connectDB = require("./DB/connection.js");
-const errorHandler=require("./middleware/errorHandler")
+const errorHandler = require("./middleware/errorHandler")
 const app = express();
 
 
@@ -17,12 +14,16 @@ app.use(morgan("dev"));
 app.use(express.json());
 app.use(cookieParser());
 
+// Routes
+const authRoutes = require('./routes/auth');
+app.use('/auth', authRoutes);
+
+
 const PORT = process.env.PORT || 5000;
 
-app.get("/",(req,res) => {
-    res.json({message: "API is running"})
+app.get("/", (req, res) => {
+  res.json({ message: "API is running" })
 });
-
 
 
 ///Error Handling
@@ -42,4 +43,3 @@ const startServer = async () => {
 };
 
 startServer();
-
