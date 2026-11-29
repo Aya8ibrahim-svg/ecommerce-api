@@ -9,6 +9,20 @@ const asyncwrapper = require("../utils/asyncwrapper");
 
 
 const OTP_EXPIRE_MINUTES=5;
+const RESEND_COOLDOWN_SEC = 60
+function escapeHtml(str = '') {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[c]));
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 //POST /api/auth/forgotPassword/send-otp
 exports.forgotPassword = asyncwrapper(async (req, res, next) => {
   const email = req.body.email?.trim().toLowerCase();
@@ -27,6 +41,12 @@ exports.forgotPassword = asyncwrapper(async (req, res, next) => {
 
   if (!user) {
     return res.status(200).json(genericResponse);
+  }
+  const lastToken = await ResetPasswordToken.findOne({ userId: user._id })
+    .sort({ createdAt: -1 });
+
+  if (lastToken?.createdAt && Date.now() - new Date(lastToken.createdAt).getTime() < RESEND_COOLDOWN_SEC * 1000) {
+    return next(new AppError("Please wait before requesting a new code", 429, "fail"));
   }
 
   const otp = crypto.randomInt(100000, 1000000).toString();
@@ -53,11 +73,11 @@ exports.forgotPassword = asyncwrapper(async (req, res, next) => {
 
      try { 
     // TODO: uncomment after sendEmail is merged
-    // await sendEmail({
-    //   to: user.email,
-    //   subject: "Password Reset Code",
-    //   html: emailHtml,
-    // });
+     await sendEmail({
+       to: user.email,
+       subject: "Password Reset Code",
+       html: emailHtml,
+ });
   } catch (err) {
     await ResetPasswordToken.deleteMany({userId:user._id });
     return next(new AppError("Failed to send verification email", 500, "error"));
