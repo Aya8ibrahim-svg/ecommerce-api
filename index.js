@@ -7,6 +7,7 @@ const connectDB = require("./DB/connection.js");
 const errorHandler = require("./middleware/errorHandler");
 const otpRoutes = require("./routes/auth");
 const authRoutes = require("./routes/auth_routes");
+const profileRoutes = require("./routes/ProfileRoutes");
 
 const app = express();
 
@@ -23,14 +24,15 @@ app.get("/", (req, res) => {
 app.use("/auth", otpRoutes);
 app.use("/auth", authRoutes);
 
+// Routes
 
-//ROUTES
 const forgotPasswordRoutes = require("./routes/auth.routes");
-
 app.use("/api/auth", forgotPasswordRoutes);
 
-app.use(errorHandler);
 
+app.use("/api", profileRoutes);
+
+app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
