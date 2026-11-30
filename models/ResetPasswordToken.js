@@ -24,7 +24,11 @@ const resetPasswordSchema = new mongoose.Schema(
     useAt: {
       type: Date,
       default: null,
+      
     },
+    attempts:{
+      type:Number,
+      defult:0,
   },
   {
     timestamps: true,
