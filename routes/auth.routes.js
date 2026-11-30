@@ -1,4 +1,5 @@
 const express = require("express");
+const {rateLimit}  = require("express-rate-limit");
 const router = express.Router();
 
 const  {forgotPassword}  = require("../controllers/auth.controller");
@@ -9,6 +10,6 @@ const otpLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-router.post("/forgotPassword/send-otp", forgotPassword);
+router.post("/forgotPassword/send-otp",otpLimiter, forgotPassword);
 
 module.exports = router;
