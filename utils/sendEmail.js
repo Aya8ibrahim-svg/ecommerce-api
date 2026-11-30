@@ -45,7 +45,7 @@ const sendOTPEmail = async (email, otp) => {
     `,
   };
 const info = await transporter.sendMail(mailOptions);
-  return await transporter.sendMail(mailOptions);
+  return info;
 };
 
 module.exports = sendOTPEmail;

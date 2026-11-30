@@ -5,7 +5,7 @@ const User = require('../models/User');
 const ResetPasswordToken = require("../models/ResetPasswordToken");
 const AppError = require("../utils/appError");
 const asyncwrapper = require("../utils/asyncwrapper");
-const { sendEmail } = require('../utils/sendEmail');
+const  sendEmail  = require('../utils/email');
 
 const OTP_EXPIRE_MINUTES = 5;
 const RESEND_COOLDOWN_SEC = 60;
@@ -30,6 +30,9 @@ exports.forgotPassword = asyncwrapper(async (req, res, next) => {
   if (!email) {
     return next(new AppError("Email is required", 400, "fail"));
   }
+  if (!isValidEmail(email)) {
+  return next(new AppError("Please provide a valid email", 400, "fail"));
+}
 
   const genericResponse = {
     status: "success",
@@ -76,8 +79,9 @@ exports.forgotPassword = asyncwrapper(async (req, res, next) => {
 
   try {
     await sendEmail({
-      to: user.email,
+      email: user.email,
       subject: "Password Reset Code",
+      text: `Your password reset code is ${otp}. It expires in ${OTP_EXPIRE_MINUTES} minutes.`,
       html: emailHtml
     });
   } catch (err) {
