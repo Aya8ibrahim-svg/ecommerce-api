@@ -130,10 +130,24 @@ exports.resetPassword = async (req, res, next) => {
 
     const isValidToken = await bcrypt.compare(token, resetToken.tokenHashed);
 
-    if (!isValidToken) {
-      await session.abortTransaction();
-      return next(new AppError("Invalid or expired token", 400, "fail"));
-    }
+if (!isValidToken) {
+  resetToken.attempts = (resetToken.attempts || 0) + 1;
+
+  if (resetToken.attempts >= 5) {
+    await ResetPasswordToken.deleteOne(
+      { _id: resetToken._id },
+      { session }
+    );
+  } else {
+    await resetToken.save({ session });
+  }
+
+  await session.commitTransaction();
+
+  return next(
+    new AppError("Invalid or expired token", 400, "fail")
+  );
+}
 
     user.password = newPassword;
     await user.save({ session });
