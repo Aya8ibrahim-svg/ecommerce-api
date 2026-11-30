@@ -1,40 +1,29 @@
-
-
-
-const dotenv = require("dotenv");
+require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
 const connectDB = require("./DB/connection.js");
-const errorHandler=require("./middleware/errorHandler")
+const errorHandler = require("./middleware/errorHandler");
+const router = require("./routes/index.js");
+
 const app = express();
 
 
-dotenv.config();
 app.use(cors());
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(cookieParser());
 
-const PORT = process.env.PORT || 5000;
+app.use(router);
 
-app.get("/",(req,res) => {
-    res.json({message: "API is running"})
+app.get("/", (req, res) => {
+  res.json({ message: "API is running" });
 });
 
-//ROUTES
+app.use(errorHandler);
 
-const authRoutes=require("./routes/auth.routes")
-
-
-app.use("/api/auth",authRoutes);
-
-
-
-///Error Handling
-app.use(errorHandler)
-
+const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
@@ -49,4 +38,3 @@ const startServer = async () => {
 };
 
 startServer();
-

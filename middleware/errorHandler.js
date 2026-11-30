@@ -1,7 +1,7 @@
 const errorHandler=(err,req,res,next)=>{
 
-    const statusCode=err.statusCode || 500
-    const isDevelopment=process.env.NODE_ENV ==="development"
+const statusCode = err.name === "ValidationError" ? 400 : err.statusCode || 500  
+  const isDevelopment=process.env.NODE_ENV ==="development"
     console.error(err)
     res.status(statusCode ||500).json({
         status:err.statusText || "error",
