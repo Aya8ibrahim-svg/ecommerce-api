@@ -1,169 +1,749 @@
-const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
+const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
-const User = require('../models/User');
+
+const User = require("../models/User");
+const OTP = require("../models/OTP.model");
 const ResetPasswordToken = require("../models/ResetPasswordToken");
+
 const AppError = require("../utils/appError");
-const asyncwrapper = require("../utils/asyncwrapper");
-const  sendEmail  = require('../utils/email');
+const sendEmail = require("../utils/email");
+const asyncWrapper = require("../utils/asyncWrapper");
 
-const OTP_EXPIRE_MINUTES = 5;
-const RESEND_COOLDOWN_SEC = 60;
+// Configuration
 
-function escapeHtml(str = '') {
-  return String(str).replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[c]));
-}
+const OTP_EXPIRES_IN_MS = 10 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const RESET_TOKEN_EXPIRES_IN_MS = 5 * 60 * 1000;
 
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
+// Shared Helpers
 
-exports.forgotPassword = asyncwrapper(async (req, res, next) => {
-  const email = req.body.email?.trim().toLowerCase();
+const normalizeEmail = (email) =>
+  typeof email === "string" ? email.trim().toLowerCase() : "";
+
+const createOtp = () => crypto.randomInt(100000, 1000000).toString();
+
+const createResetToken = () => crypto.randomBytes(32).toString("hex");
+
+const hashValue = (value) => bcrypt.hash(value, 12);
+
+const compareValue = (value, hashedValue) => bcrypt.compare(value, hashedValue);
+
+const getJwtSecret = () => process.env.JWT_SECRET_KEY || process.env.JWT_SECRET;
+
+const createAccessToken = (user) => {
+  const secret = getJwtSecret();
+
+  if (!secret) {
+    throw new AppError("JWT secret is not configured.", 500, "error");
+  }
+
+  return jwt.sign({ id: user._id }, secret, {
+    expiresIn: process.env.JWT_EXPIRES_IN || process.env.JWT_EXPIRE || "7d",
+  });
+};
+
+const sendError = (next, message, statusCode = 400, status = "fail") =>
+  next(new AppError(message, statusCode, status));
+
+const escapeHtml = (value = "") =>
+  String(value).replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char],
+  );
+
+const sendOtpEmail = async ({ email, otp, purpose, username }) => {
+  const isRegistration = purpose === "register";
+
+  const subject = isRegistration
+    ? "Verify your account"
+    : "Password reset verification";
+
+  const heading = isRegistration ? "Account verification" : "Password reset";
+
+  const description = isRegistration
+    ? "Use this code to verify your email address."
+    : "Use this code to reset your password.";
+
+  const safeUsername = username ? escapeHtml(username) : "";
+
+  const text = `${
+    isRegistration ? "Your account verification" : "Your password reset"
+  } code is ${otp}. This code expires in 10 minutes.`;
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;line-height:1.6">
+      <h2>${heading}</h2>
+      ${safeUsername ? `<p>Hello ${safeUsername},</p>` : ""}
+      <p>${description}</p>
+      <p style="font-size:28px;font-weight:bold;letter-spacing:6px">
+        ${otp}
+      </p>
+      <p>This code expires in 10 minutes.</p>
+      <p>If you did not request this, you can ignore this email.</p>
+    </div>
+  `;
+
+  await sendEmail({
+    email,
+    subject,
+    text,
+    html,
+  });
+};
+
+// OTP Helpers
+
+const verifyOtpCode = async ({ email, purpose, otp }) => {
+  const otpRecord = await OTP.findOne({
+    email,
+    purpose,
+  });
+
+  if (!otpRecord) {
+    throw new AppError("Invalid or expired verification code.", 400, "fail");
+  }
+
+  if (!otpRecord.expiresAt || otpRecord.expiresAt.getTime() <= Date.now()) {
+    await OTP.deleteOne({ _id: otpRecord._id });
+
+    throw new AppError("Verification code has expired.", 400, "fail");
+  }
+
+  if (otpRecord.attempts >= OTP_MAX_ATTEMPTS) {
+    await OTP.deleteOne({ _id: otpRecord._id });
+
+    throw new AppError(
+      "Too many incorrect attempts. Request a new code.",
+      429,
+      "fail",
+    );
+  }
+
+  const isValid = await compareValue(otp, otpRecord.otp);
+
+  if (!isValid) {
+    const updatedOtp = await OTP.findOneAndUpdate(
+      {
+        _id: otpRecord._id,
+        expiresAt: { $gt: new Date() },
+        attempts: { $lt: OTP_MAX_ATTEMPTS },
+      },
+      {
+        $inc: { attempts: 1 },
+      },
+      {
+        new: true,
+      },
+    );
+
+    if (!updatedOtp || updatedOtp.attempts >= OTP_MAX_ATTEMPTS) {
+      await OTP.deleteOne({ _id: otpRecord._id });
+
+      throw new AppError(
+        "Too many incorrect attempts. Request a new code.",
+        429,
+        "fail",
+      );
+    }
+
+    throw new AppError("Incorrect verification code.", 400, "fail");
+  }
+
+  return otpRecord;
+};
+
+const consumeOtp = async ({ otpId, email, purpose, session }) => {
+  const consumedOtp = await OTP.findOneAndDelete(
+    {
+      _id: otpId,
+      email,
+      purpose,
+      expiresAt: { $gt: new Date() },
+      attempts: { $lt: OTP_MAX_ATTEMPTS },
+    },
+    { session },
+  );
+
+  if (!consumedOtp) {
+    throw new AppError(
+      "This verification code has already been used or expired.",
+      400,
+      "fail",
+    );
+  }
+
+  return consumedOtp;
+};
+
+const getOtpCooldown = async ({ email, purpose }) => {
+  const existingOtp = await OTP.findOne({
+    email,
+    purpose,
+  });
+
+  const lastSentAt = existingOtp?.updatedAt || existingOtp?.createdAt;
+
+  if (
+    lastSentAt &&
+    Date.now() - new Date(lastSentAt).getTime() < RESEND_COOLDOWN_MS
+  ) {
+    throw new AppError(
+      "Please wait before requesting another verification code.",
+      429,
+      "fail",
+    );
+  }
+};
+
+// 1. Register
+
+exports.register = asyncWrapper(async (req, res, next) => {
+  try {
+    const { username, password, phone } = req.body || {};
+
+    const email = normalizeEmail(req.body?.email);
+
+    if (
+      typeof username !== "string" ||
+      !username.trim() ||
+      !email ||
+      typeof password !== "string" ||
+      !password
+    ) {
+      return sendError(next, "Username, email and password are required.");
+    }
+
+    const normalizedUsername = username.trim().toLowerCase();
+
+    const candidateUser = new User({
+      username: normalizedUsername,
+      email,
+      password,
+      ...(phone ? { phone } : {}),
+      isVerified: false,
+    });
+
+    await candidateUser.validate();
+
+    const existingEmailUser = await User.findOne({
+      email,
+    });
+
+    if (existingEmailUser?.isVerified) {
+      return sendError(next, "Email is already registered.", 409);
+    }
+
+    const existingUsernameUser = await User.findOne({
+      username: normalizedUsername,
+    });
+
+    if (
+      existingUsernameUser &&
+      String(existingUsernameUser._id) !== String(existingEmailUser?._id || "")
+    ) {
+      return sendError(next, "Username is already taken.", 409);
+    }
+
+    await getOtpCooldown({
+      email,
+      purpose: "register",
+    });
+
+    // Hash password before storing it in OTP data.
+    const passwordHash = await hashValue(password);
+
+    const otp = createOtp();
+    const otpHash = await hashValue(otp);
+
+    const userData = {
+      username: normalizedUsername,
+      email,
+      passwordHash,
+      ...(candidateUser.phone ? { phone: candidateUser.phone } : {}),
+    };
+
+    const otpRecord = await OTP.findOneAndUpdate(
+      {
+        email,
+        purpose: "register",
+      },
+      {
+        $set: {
+          otp: otpHash,
+          userData,
+          expiresAt: new Date(Date.now() + OTP_EXPIRES_IN_MS),
+          attempts: 0,
+        },
+      },
+      {
+        upsert: true,
+        new: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+
+    try {
+      await sendOtpEmail({
+        email,
+        otp,
+        purpose: "register",
+        username: normalizedUsername,
+      });
+    } catch (emailError) {
+      await OTP.deleteOne({
+        _id: otpRecord._id,
+      });
+
+      return sendError(
+        next,
+        "Unable to send the verification email. Please try again.",
+        502,
+        "error",
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Verification code sent to your email.",
+      expiresIn: "10 minutes",
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return sendError(next, "Email or username is already in use.", 409);
+    }
+
+    throw error;
+  }
+});
+
+// 2. Verify Registration OTP
+
+exports.verifyRegisterOtp = asyncWrapper(async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+
+    const otp =
+      req.body?.otp === undefined || req.body?.otp === null
+        ? ""
+        : String(req.body.otp).trim();
+
+    if (!email || !/^\d{6}$/.test(otp)) {
+      return sendError(next, "A valid email and 6-digit OTP are required.");
+    }
+
+    if (!getJwtSecret()) {
+      return sendError(next, "JWT secret is not configured.", 500, "error");
+    }
+
+    const otpRecord = await verifyOtpCode({
+      email,
+      purpose: "register",
+      otp,
+    });
+
+    if (!otpRecord.userData?.username || !otpRecord.userData?.passwordHash) {
+      await OTP.deleteOne({
+        _id: otpRecord._id,
+      });
+
+      return sendError(
+        next,
+        "Registration data is missing. Please register again.",
+      );
+    }
+
+    const session = await mongoose.startSession();
+
+    let activatedUser;
+
+    try {
+      await session.withTransaction(async () => {
+        const consumedOtp = await consumeOtp({
+          otpId: otpRecord._id,
+          email,
+          purpose: "register",
+          session,
+        });
+
+        const { username, passwordHash, phone } = consumedOtp.userData;
+
+        const existingEmailUser = await User.findOne({
+          email,
+        }).session(session);
+
+        if (existingEmailUser?.isVerified) {
+          throw new AppError("This email is already verified.", 409, "fail");
+        }
+
+        const existingUsernameUser = await User.findOne({
+          username,
+        }).session(session);
+
+        if (
+          existingUsernameUser &&
+          String(existingUsernameUser._id) !==
+            String(existingEmailUser?._id || "")
+        ) {
+          throw new AppError("Username is already taken.", 409, "fail");
+        }
+
+        if (existingEmailUser) {
+          activatedUser = existingEmailUser;
+
+          activatedUser.username = username;
+          activatedUser.password = passwordHash;
+
+          if (phone !== undefined) {
+            activatedUser.phone = phone;
+          }
+
+          activatedUser.isVerified = true;
+
+          // Password is already hashed.
+          activatedUser.$locals.passwordIsHashed = true;
+
+          await activatedUser.save({ session });
+        } else {
+          activatedUser = new User({
+            username,
+            email,
+            password: passwordHash,
+            ...(phone ? { phone } : {}),
+            isVerified: true,
+          });
+
+          activatedUser.$locals.passwordIsHashed = true;
+
+          await activatedUser.save({ session });
+        }
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    const token = createAccessToken(activatedUser);
+
+    return res.status(200).json({
+      success: true,
+      message: "Email verified and account activated successfully.",
+      token,
+      user: {
+        id: activatedUser._id,
+        username: activatedUser.username,
+        email: activatedUser.email,
+        role: activatedUser.role,
+        isVerified: activatedUser.isVerified,
+      },
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return sendError(next, "Email or username is already in use.", 409);
+    }
+
+    throw error;
+  }
+});
+
+// 3. Login
+
+exports.login = asyncWrapper(async (req, res, next) => {
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
+
+  if (!email || typeof password !== "string" || !password) {
+    return sendError(next, "Email and password are required.");
+  }
+
+  const user = await User.findOne({ email }).select("+password");
+
+  if (!user) {
+    return sendError(next, "Invalid email or password.", 401);
+  }
+
+  const isPasswordValid = await compareValue(password, user.password);
+
+  if (!isPasswordValid) {
+    return sendError(next, "Invalid email or password.", 401);
+  }
+
+  if (!user.isVerified) {
+    return sendError(next, "Please verify your email first.", 403);
+  }
+
+  const token = createAccessToken(user);
+
+  return res.status(200).json({
+    success: true,
+    message: "Login successful.",
+    token,
+    user: {
+      id: user._id,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+      isVerified: user.isVerified,
+    },
+  });
+});
+
+// 4. Forgot Password
+
+exports.forgotPassword = asyncWrapper(async (req, res, next) => {
+  const email = normalizeEmail(req.body?.email);
 
   if (!email) {
-    return next(new AppError("Email is required", 400, "fail"));
+    return sendError(next, "Email is required.");
   }
-  if (!isValidEmail(email)) {
-  return next(new AppError("Please provide a valid email", 400, "fail"));
-}
 
   const genericResponse = {
-    status: "success",
-    message: "If an account with that email exists, a verification code has been sent."
+    success: true,
+    message:
+      "If an account with that email exists, a verification code has been sent.",
   };
 
   const user = await User.findOne({ email });
 
+  // Prevent email enumeration.
   if (!user) {
     return res.status(200).json(genericResponse);
   }
 
-  const lastToken = await ResetPasswordToken.findOne({ userId: user._id })
-    .sort({ createdAt: -1 });
-
-  if (
-    lastToken?.createdAt &&
-    Date.now() - new Date(lastToken.createdAt).getTime() < RESEND_COOLDOWN_SEC * 1000
-  ) {
-    return next(new AppError("Please wait before requesting a new code", 429, "fail"));
-  }
-
-  const otp = crypto.randomInt(100000, 1000000).toString();
-  const hashedOtp = await bcrypt.hash(otp, 10);
-  const expiresAt = new Date(Date.now() + OTP_EXPIRE_MINUTES * 60 * 1000);
-
-  await ResetPasswordToken.deleteMany({ userId: user._id });
-
-  await ResetPasswordToken.create({
-    userId: user._id,
-    tokenHashed: hashedOtp,
-    expiresAt
+  const previousResetOtp = await OTP.findOne({
+    email,
+    purpose: "password-reset",
   });
 
-  const emailHtml = `
-    <div style="font-family:Arial,sans-serif;line-height:1.6">
-      <h2>Password Reset Code</h2>
-      <p>Hello ${user.username},</p>
-      <p>Use the following verification code to reset your password:</p>
-      <p style="font-size:28px;font-weight:bold;letter-spacing:6px;color:#0d6efd">${otp}</p>
-      <p>This code expires in ${OTP_EXPIRE_MINUTES} minutes.</p>
-      <p>If you did not request this, you can ignore this email.</p>
-    </div>`;
+  const lastResetOtpSentAt =
+    previousResetOtp?.updatedAt || previousResetOtp?.createdAt;
+
+  if (
+    lastResetOtpSentAt &&
+    Date.now() - new Date(lastResetOtpSentAt).getTime() < RESEND_COOLDOWN_MS
+  ) {
+    return res.status(200).json(genericResponse);
+  }
+
+  const otp = createOtp();
+  const otpHash = await hashValue(otp);
+
+  const otpRecord = await OTP.findOneAndUpdate(
+    {
+      email,
+      purpose: "password-reset",
+    },
+    {
+      $set: {
+        otp: otpHash,
+        userData: { userId: user._id },
+        expiresAt: new Date(Date.now() + OTP_EXPIRES_IN_MS),
+        attempts: 0,
+      },
+    },
+    {
+      upsert: true,
+      new: true,
+      runValidators: true,
+      setDefaultsOnInsert: true,
+    },
+  );
 
   try {
-    await sendEmail({
-      email: user.email,
-      subject: "Password Reset Code",
-      text: `Your password reset code is ${otp}. It expires in ${OTP_EXPIRE_MINUTES} minutes.`,
-      html: emailHtml
+    await sendOtpEmail({
+      email,
+      otp,
+      purpose: "password-reset",
+      username: user.username,
     });
-  } catch (err) {
-    await ResetPasswordToken.deleteMany({ userId: user._id });
-    return next(new AppError("Failed to send verification email", 500, "error"));
+  } catch (emailError) {
+    await OTP.deleteOne({
+      _id: otpRecord._id,
+    });
+
+    return sendError(
+      next,
+      "Unable to send the password reset email. Please try again.",
+      502,
+      "error",
+    );
   }
 
   return res.status(200).json(genericResponse);
 });
 
-exports.resetPassword = async (req, res, next) => {
-  const { email, token, newPassword } = req.body;
+// 5. Verify Reset OTP
 
-  if (!email || !token || !newPassword) {
-    return next(
-      new AppError("Email, token and new password are required", 400, "fail")
-    );
+exports.verifyResetOtp = asyncWrapper(async (req, res, next) => {
+  const email = normalizeEmail(req.body?.email);
+
+  const otp =
+    req.body?.otp === undefined || req.body?.otp === null
+      ? ""
+      : String(req.body.otp).trim();
+
+  if (!email || !/^\d{6}$/.test(otp)) {
+    return sendError(next, "A valid email and 6-digit OTP are required.");
+  }
+
+  const otpRecord = await verifyOtpCode({
+    email,
+    purpose: "password-reset",
+    otp,
+  });
+
+  const userId = otpRecord.userData?.userId;
+
+  if (!userId) {
+    await OTP.deleteOne({
+      _id: otpRecord._id,
+    });
+
+    return sendError(next, "Invalid password reset request.");
+  }
+
+  const resetToken = createResetToken();
+  const tokenHashed = await hashValue(resetToken);
+
+  const session = await mongoose.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      const consumedOtp = await consumeOtp({
+        otpId: otpRecord._id,
+        email,
+        purpose: "password-reset",
+        session,
+      });
+
+      if (String(consumedOtp.userData?.userId || "") !== String(userId)) {
+        throw new AppError("Invalid password reset request.", 400, "fail");
+      }
+
+      const userExists = await User.exists({
+        _id: userId,
+      }).session(session);
+
+      if (!userExists) {
+        throw new AppError("Invalid password reset request.", 400, "fail");
+      }
+
+      await ResetPasswordToken.deleteMany({ userId }, { session });
+
+      const resetTokenRecord = new ResetPasswordToken({
+        userId,
+        tokenHashed,
+        expiresAt: new Date(Date.now() + RESET_TOKEN_EXPIRES_IN_MS),
+        useAt: null,
+      });
+
+      await resetTokenRecord.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "OTP verified successfully.",
+    resetToken,
+    expiresIn: "5 minutes",
+  });
+});
+
+// 6. Reset Password
+
+exports.resetPassword = asyncWrapper(async (req, res, next) => {
+  const email = normalizeEmail(req.body?.email);
+
+  const { resetToken, newPassword } = req.body || {};
+
+  if (
+    !email ||
+    typeof resetToken !== "string" ||
+    !resetToken ||
+    typeof newPassword !== "string" ||
+    !newPassword
+  ) {
+    return sendError(next, "Email, reset token and new password are required.");
   }
 
   const session = await mongoose.startSession();
 
   try {
-    session.startTransaction();
+    await session.withTransaction(async () => {
+      const user = await User.findOne({
+        email,
+      }).session(session);
 
-    const user = await User.findOne({
-      email: email.trim().toLowerCase()
-    }).session(session);
+      if (!user) {
+        throw new AppError("Invalid or expired reset token.", 400, "fail");
+      }
 
-    if (!user) {
-      await session.abortTransaction();
-      return next(new AppError("Invalid or expired token", 400, "fail"));
-    }
-
-    const resetToken = await ResetPasswordToken.findOne({
-      userId: user._id,
-      useAt: null,
-      expiresAt: { $gt: new Date() }
-    })
-      .select("+tokenHashed")
-      .session(session);
-
-    if (!resetToken) {
-      await session.abortTransaction();
-      return next(new AppError("Invalid or expired token", 400, "fail"));
-    }
-
-    const isValidToken = await bcrypt.compare(token, resetToken.tokenHashed);
-
-    if (!isValidToken) {
-      await session.abortTransaction();
-      return next(new AppError("Invalid or expired token", 400, "fail"));
-    }
-
-    user.password = newPassword;
-    await user.save({ session });
-
-    resetToken.useAt = new Date();
-    await resetToken.save({ session });
-
-    await ResetPasswordToken.deleteMany(
-      {
+      const tokenRecord = await ResetPasswordToken.findOne({
         userId: user._id,
-        _id: { $ne: resetToken._id }
-      },
-      { session }
-    );
+        useAt: null,
+        expiresAt: { $gt: new Date() },
+      })
+        .select("+tokenHashed")
+        .session(session);
 
-    await session.commitTransaction();
+      if (!tokenRecord) {
+        throw new AppError("Invalid or expired reset token.", 400, "fail");
+      }
 
-    return res.status(200).json({
-      status: "success",
-      message: "Password updated successfully"
+      const isValidToken = await compareValue(
+        resetToken,
+        tokenRecord.tokenHashed,
+      );
+
+      if (!isValidToken) {
+        throw new AppError("Invalid or expired reset token.", 400, "fail");
+      }
+
+      const consumedToken = await ResetPasswordToken.findOneAndUpdate(
+        {
+          _id: tokenRecord._id,
+          useAt: null,
+          expiresAt: { $gt: new Date() },
+        },
+        {
+          $set: { useAt: new Date() },
+        },
+        {
+          new: true,
+          session,
+        },
+      );
+
+      if (!consumedToken) {
+        throw new AppError("Reset token has already been used.", 400, "fail");
+      }
+
+      user.password = newPassword;
+
+      // Revoke refresh tokens after password reset.
+      user.refreshTokens = [];
+
+      await user.save({ session });
+
+      await ResetPasswordToken.deleteMany({ userId: user._id }, { session });
     });
-
-  } catch (error) {
-    if (session.inTransaction()) {
-      await session.abortTransaction();
-    }
-
-    return next(error);
-
   } finally {
     await session.endSession();
   }
-};
+
+  return res.status(200).json({
+    success: true,
+    message: "Password updated successfully.",
+  });
+});
