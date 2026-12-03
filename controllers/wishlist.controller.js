@@ -5,7 +5,7 @@ const AppError = require("../utils/appError");
 const asyncWrapper= require("../utils/asyncwrapper");
 
 const MAX_WISHLIST_ITEMS = 50; 
-const PRODUCT_FIELDS = "name price images stock isActive";
+const PRODUCT_FIELDS = "name price priceAfterDiscount imageCover stock isActive";
 
 const getUserWishlist = (userId) =>
   Wishlist.findOne({ user: userId }).populate("products", PRODUCT_FIELDS);
