@@ -1,14 +1,7 @@
-const mongoose = require('mongoose');
 const CartModel = require('../models/Cart');
 const ProductModel = require('../models/Product');
 
 const MAX_QUANTITY = 99;
-
-const isValidQuantity = (q) =>
-    Number.isInteger(q) && q >= 1 && q <= MAX_QUANTITY;
-
-const isValidId = (id) =>
-    typeof id === 'string' && mongoose.isValidObjectId(id);
 
 // the price the customer actually pays for one unit
 const effectivePrice = (product) => product.priceAfterDiscount ?? product.price;
@@ -44,13 +37,6 @@ const AddToCart = async (req, res, next) => {
     try {
         const { productId, quantity } = req.body;
 
-        if (!isValidId(productId) || !isValidQuantity(quantity)) {
-            return res.status(400).json({
-                status: 400,
-                message: 'Valid productId and quantity are required.'
-            });
-        }
-
         const product = await ProductModel.findById(productId);
         if (!product || !product.isActive) {
             return res.status(404).json({ status: 404, message: 'Product not found.' });
@@ -77,13 +63,13 @@ const AddToCart = async (req, res, next) => {
             existing.quantity = newQuantity;
             existing.name = product.name;
             existing.price = effectivePrice(product); 
-            existing.image = product.images[0];
+            existing.image = product.imageCover || product.images?.[0];
         } else {
             cart.items.push({
                 product: product._id,
                 name: product.name,
                 price: effectivePrice(product),
-                image: product.images[0],
+                image: product.imageCover || product.images?.[0],
                 quantity
             });
         }
@@ -103,13 +89,6 @@ const AddToCart = async (req, res, next) => {
 const UpdateQuantity = async (req, res, next) => {
     try {
         const { productId, quantity } = req.body;
-
-        if (!isValidId(productId) || !isValidQuantity(quantity)) {
-            return res.status(400).json({
-                status: 400,
-                message: 'Valid productId and quantity are required.'
-            });
-        }
 
         const cart = await CartModel.findOne({ user: req.user._id });
         const item = cart?.items.find((i) => i.product.toString() === productId);
@@ -150,9 +129,6 @@ const UpdateQuantity = async (req, res, next) => {
 const RemoveFromCart = async (req, res, next) => {
     try {
         const { productId } = req.params;
-        if (!isValidId(productId)) {
-            return res.status(400).json({ status: 400, message: 'Invalid productId.' });
-        }
 
         const cart = await CartModel.findOne({ user: req.user._id });
         if (!cart) {
