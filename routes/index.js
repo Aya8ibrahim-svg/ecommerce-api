@@ -4,11 +4,14 @@ const router = express.Router();
 
 const authRoutes = require("./auth.route");
 const profileRoutes = require("./profile.route");
+const productRoutes = require("./product.routes")
 
 // Auth routes
 router.use("/api/auth", authRoutes);
 
 // Profile routes
 router.use("/api/profile", profileRoutes);
+//product routes
+router.use("/api/products",productRoutes);
 
 module.exports = router;
