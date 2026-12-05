@@ -107,6 +107,37 @@ const productSchema = new mongoose.Schema(
       maxlength: [100, 'Brand cannot exceed 100 characters'],
     },
 
+    // Free-form labels used for filtering (e.g. "wireless", "gaming").
+    // Stored lowercase + trimmed + de-duplicated so that filtering is an exact,
+    // index-friendly match instead of a regex scan.
+    tags: {
+      type: [
+        {
+          type: String,
+          trim: true,
+          lowercase: true,
+          minlength: [1, 'A tag cannot be empty'],
+          maxlength: [30, 'Each tag cannot exceed 30 characters'],
+        },
+      ],
+      default: [],
+      set(values) {
+        if (!Array.isArray(values)) return values;
+
+        const normalized = values.map((value) =>
+          typeof value === 'string' ? value.trim().toLowerCase() : value
+        );
+
+        return [...new Set(normalized)];
+      },
+      validate: {
+        validator(tags) {
+          return Array.isArray(tags) && tags.length <= 20;
+        },
+        message: 'A product cannot have more than 20 tags',
+      },
+    },
+
     imageCover: {
       type: String,
       required: [true, 'Product cover image is required'],
@@ -689,6 +720,11 @@ productSchema.index({ subcategory: 1 });
 productSchema.index({ ratingsAverage: -1 });
 productSchema.index({ isActive: 1, createdAt: -1 });
 productSchema.index({ price: 1 });
+
+// Search & filtering indexes (see services/productSearch.service.js).
+productSchema.index({ tags: 1 });
+productSchema.index({ brand: 1 });
+productSchema.index({ isActive: 1, category: 1, createdAt: -1 });
 
 productSchema.index(
   { name: 'text', description: 'text' },
