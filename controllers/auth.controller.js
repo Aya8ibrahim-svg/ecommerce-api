@@ -7,7 +7,7 @@ const User = require("../models/User");
 const OTP = require("../models/OTP.model");
 const ResetPasswordToken = require("../models/ResetPasswordToken");
 
-const AppError = require("../utils/appError");
+const AppError = require("../utils/AppError");
 const sendEmail = require("../utils/email");
 const asyncWrapper = require("../utils/asyncwrapper");
 

@@ -1,7 +1,7 @@
 const CartModel = require('../models/Cart');
 const ProductModel = require('../models/Product');
 const asyncWrapper=require("../utils/asyncwrapper")
-const AppError=require("../utils/appError")
+const AppError=require("../utils/AppError")
 
 const MAX_QUANTITY = 99;
 
