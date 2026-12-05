@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 
 const User = require("../models/User");
-const asyncWrapper = require("../utils/asyncWrapper");
+const asyncWrapper = require("../utils/asyncwrapper");
 
 // Shared Helpers
 

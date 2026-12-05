@@ -9,7 +9,7 @@ const ResetPasswordToken = require("../models/ResetPasswordToken");
 
 const AppError = require("../utils/appError");
 const sendEmail = require("../utils/email");
-const asyncWrapper = require("../utils/asyncWrapper");
+const asyncWrapper = require("../utils/asyncwrapper");
 
 // Configuration
 
