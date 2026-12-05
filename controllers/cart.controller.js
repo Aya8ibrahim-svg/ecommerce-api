@@ -1,6 +1,6 @@
 const Cart=require("../models/Cart")
 const asyncWrapper=require("../utils/asyncwrapper")
-const AppError=require("../utils/appError")
+const AppError=require("../utils/AppError")
 
 const AVAILABLE_COUPONS = {
     SAVE10: {

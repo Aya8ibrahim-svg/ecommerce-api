@@ -4,7 +4,6 @@ const router = express.Router();
 
 const authRoutes = require("./auth.route");
 const profileRoutes = require("./profile.route");
- ahmed/cart-virtuals
 const cartRoutes=require("./cart.route")
 
 
