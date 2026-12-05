@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const router = express.Router();
@@ -7,17 +6,16 @@ const {
   getProfile,
   updateProfile,
   changePassword,
-} = require("../controllers/profile.controller");
+} = require("../../controllers/profile.controller");
 
-const { protect } = require("../middleware/auth");
+const { protect } = require("../../middleware/auth");
 
-// Get current user's profile
-router.get("/profile", protect, getProfile);
+router.use(protect);
 
-// Update user profile
-router.patch("/profile/:id", protect, updateProfile);
+router.get("/profile", getProfile);
 
-// Change user password
-router.patch("/profile/:id/change-password", protect, changePassword);
+router.patch("/profile/:id", updateProfile);
+
+router.patch("/profile/:id/change-password", changePassword);
 
 module.exports = router;

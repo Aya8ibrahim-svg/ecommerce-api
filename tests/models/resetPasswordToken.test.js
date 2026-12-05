@@ -1,14 +1,19 @@
 const mongoose = require("mongoose");
-const PasswordResetToken = require("../models/resetPasswordToken");
-const TEST_DB_URI = process.env.MONGO_TEST_URI || "mongodb://127.0.0.1:27017/ecommerce_test";
+const PasswordResetToken = require("../../models/resetPasswordToken");
+const TEST_DB_URI =
+  process.env.MONGO_TEST_URI || "mongodb://127.0.0.1:27017/ecommerce_test";
 const getValidationError = async (doc) => {
-  try { await doc.validate(); } catch (err) { return err; }
+  try {
+    await doc.validate();
+  } catch (err) {
+    return err;
+  }
   return null;
 };
 const validTokenData = () => ({
   userId: new mongoose.Types.ObjectId(),
   tokenHashed: "hashed-token-123",
-  expiresAt: new Date(Date.now() + 60 * 60 * 1000)
+  expiresAt: new Date(Date.now() + 60 * 60 * 1000),
 });
 beforeAll(async () => {
   await mongoose.connect(TEST_DB_URI);
@@ -24,7 +29,9 @@ afterAll(async () => {
 describe("PasswordResetToken model", () => {
   describe("validation", () => {
     test("accepts valid data", async () => {
-      expect(await getValidationError(new PasswordResetToken(validTokenData()))).toBeNull();
+      expect(
+        await getValidationError(new PasswordResetToken(validTokenData())),
+      ).toBeNull();
     });
     test("rejects missing required fields", async () => {
       const data = validTokenData();
@@ -55,7 +62,9 @@ describe("PasswordResetToken model", () => {
     test("rejects duplicate tokenHashed values", async () => {
       const data = validTokenData();
       await PasswordResetToken.create(data);
-      await expect(PasswordResetToken.create(data)).rejects.toMatchObject({ code: 11000 });
+      await expect(PasswordResetToken.create(data)).rejects.toMatchObject({
+        code: 11000,
+      });
     });
   });
 });

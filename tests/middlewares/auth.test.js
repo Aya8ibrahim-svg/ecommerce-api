@@ -13,19 +13,19 @@ const mockUserInstance = {
 const MockUser = jest.fn(() => mockUserInstance);
 MockUser.findOne = jest.fn();
 
-jest.mock('../models/User', () => MockUser);
-jest.mock('../models/OTP.model', () => ({
+jest.mock('../../../models/User', () => MockUser);
+jest.mock('../../../models/OTP.model', () => ({
   findOne: jest.fn(),
   findOneAndUpdate: jest.fn(),
   findOneAndDelete: jest.fn(),
   deleteOne: jest.fn(),
 }));
-jest.mock('../utils/email', () => jest.fn());
+jest.mock('../../../utils/email', () => jest.fn());
 
-const User = require('../models/User');
-const OTP = require('../models/OTP.model');
-const sendEmail = require('../utils/email');
-const authController = require('../controllers/auth');
+const User = require('../../../models/User');
+const OTP = require('../../../models/OTP.model');
+const sendEmail = require('../../../utils/email');
+const authController = require('../../../controllers/auth');
 
 const mockRes = () => {
   const res = {};
@@ -44,7 +44,7 @@ describe('auth controller', () => {
   });
 
   test('routes/auth loads cleanly', () => {
-    expect(() => require('../routes/auth')).not.toThrow();
+    expect(() => require('../../../routes/auth')).not.toThrow();
   });
 
   describe('sendRegisterOtp', () => {
