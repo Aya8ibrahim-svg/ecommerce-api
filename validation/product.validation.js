@@ -1,29 +1,55 @@
-const Joi = require('joi');
+const joi = require('joi');
 
-const createProductSchema = Joi.object({
-  name: Joi.string().trim().min(3).max(150).required(),
-  description: Joi.string().trim().min(20).max(2000).required(),
-  price: Joi.number().min(0).required(),
-  priceAfterDiscount: Joi.number().min(0).allow(null).optional(),
-  stock: Joi.number().integer().min(0).required(),
-  category: Joi.string().trim().hex().length(24).required(),
-  subcategory: Joi.string().trim().hex().length(24).allow(null).optional(),
-  brand: Joi.string().trim().max(100).optional(),
-  imageCover: Joi.string().trim().uri({ scheme: ['http', 'https'] }).required(),
-  images: Joi.array()
-    .items(Joi.string().trim().uri({ scheme: ['http', 'https'] }))
-    .max(10)
-    .optional(),
-  isActive: Joi.boolean().optional(),
-  isFeatured: Joi.boolean().optional(),
+const objectId = joi.string().hex().length(24);
+
+const createProductSchema = joi.object({
+  name: joi.string().trim().min(3).max(150).required(),
+  description: joi.string().trim().min(20).max(2000).required(),
+  price: joi.number().min(0).required(),
+  priceAfterDiscount: joi.number().min(0).allow(null).optional(),
+  stock: joi.number().integer().min(0).required(),
+  category: objectId.required(),
+  subcategory: objectId.allow(null).optional(),
+  brand: joi.string().trim().max(100).optional(),
+  imageCover: joi.string().trim().uri({ scheme: ['http', 'https'] }).required(),
+  images: joi.array().items(joi.string().trim().uri({ scheme: ['http', 'https'] })).max(10).optional(),
+  isActive: joi.boolean().optional(),
+  isFeatured: joi.boolean().optional(),
 });
 
-const validateCreateProduct = (req, res, next) => {
-  const { error } = createProductSchema.validate(req.body);
+const updateProductSchema = joi.object({
+  name: joi.string().trim().min(3).max(150).optional(),
+  description: joi.string().trim().min(20).max(2000).optional(),
+  price: joi.number().min(0).optional(),
+  priceAfterDiscount: joi.number().min(0).allow(null).optional(),
+  stock: joi.number().integer().min(0).optional(),
+  category: objectId.optional(),
+  subcategory: objectId.allow(null).optional(),
+  brand: joi.string().trim().max(100).optional(),
+  imageCover: joi.string().trim().uri({ scheme: ['http', 'https'] }).optional(),
+  images: joi.array().items(joi.string().trim().uri({ scheme: ['http', 'https'] })).max(10).optional(),
+  isActive: joi.boolean().optional(),
+  isFeatured: joi.boolean().optional(),
+}).min(1);
 
-  if (error) {
+const validateCreateProduct = (req, res, next) => {
+  const result = createProductSchema.validate(req.body);
+
+  if (result.error) {
     return res.status(400).json({
-      message: error.details[0].message,
+      message: result.error.details[0].message,
+    });
+  }
+
+  next();
+};
+
+const validateUpdateProduct = (req, res, next) => {
+  const result = updateProductSchema.validate(req.body);
+
+  if (result.error) {
+    return res.status(400).json({
+      message: result.error.details[0].message,
     });
   }
 
@@ -31,6 +57,23 @@ const validateCreateProduct = (req, res, next) => {
 };
 
 module.exports = {
-  createProductSchema,
   validateCreateProduct,
+  validateUpdateProduct,
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
