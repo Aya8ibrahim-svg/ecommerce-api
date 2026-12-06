@@ -26,14 +26,25 @@ const normalizeEmail = (email) =>
 const createOtp = () => crypto.randomInt(100000, 1000000).toString();
 
 const createResetToken = () => crypto.randomBytes(32).toString("hex");
-
 const hashValue = (value) => bcrypt.hash(value, 12);
 
 const compareValue = (value, hashedValue) => bcrypt.compare(value, hashedValue);
 
-const getJwtSecret = () => process.env.JWT_SECRET_KEY || process.env.JWT_SECRET;
+const getJwtSecret = () =>
+  process.env.JWT_ACCESS_TOKEN || process.env.JWT_SECRET;
 
 const createAccessToken = (user) => {
+  const secret = getJwtSecret();
+
+  if (!secret) {
+    throw new AppError("JWT secret is not configured.", 500, "error");
+  }
+
+  return jwt.sign({ id: user._id, role: user.role }, secret, {
+    expiresIn: process.env.JWT_EXPIRES_IN || process.env.JWT_EXPIRE || "7d",
+  });
+};
+const createRefreshToken = (user) => {
   const secret = getJwtSecret();
 
   if (!secret) {
@@ -263,6 +274,7 @@ exports.register = asyncWrapper(async (req, res, next) => {
     const passwordHash = await hashValue(password);
 
     const otp = createOtp();
+    console.log(otp);
     const otpHash = await hashValue(otp);
 
     const userData = {
@@ -432,12 +444,9 @@ exports.verifyRegisterOtp = asyncWrapper(async (req, res, next) => {
       await session.endSession();
     }
 
-    const token = createAccessToken(activatedUser);
-
     return res.status(200).json({
       success: true,
       message: "Email verified and account activated successfully.",
-      token,
       user: {
         id: activatedUser._id,
         username: activatedUser.username,
@@ -465,7 +474,7 @@ exports.login = asyncWrapper(async (req, res, next) => {
     return sendError(next, "Email and password are required.");
   }
 
-  const user = await User.findOne({ email }).select("+password");
+  const user = await User.findOne({ email }).select("+password +refreshTokens");
 
   if (!user) {
     return sendError(next, "Invalid email or password.", 401);
@@ -481,12 +490,15 @@ exports.login = asyncWrapper(async (req, res, next) => {
     return sendError(next, "Please verify your email first.", 403);
   }
 
-  const token = createAccessToken(user);
-
+  const accessToken = createAccessToken(user);
+  const refreshToken = createRefreshToken(user);
+  user.refreshTokens.push(refreshToken);
+  await user.save();
+  
   return res.status(200).json({
     success: true,
     message: "Login successful.",
-    token,
+    accessToken,
     user: {
       id: user._id,
       username: user.username,

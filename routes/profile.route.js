@@ -6,9 +6,9 @@ const {
   getProfile,
   updateProfile,
   changePassword,
-} = require("../../controllers/profile.controller");
+} = require("../controllers/profile.controller");
 
-const { protect } = require("../../middleware/auth");
+const { protect } = require("../middleware/auth");
 
 router.use(protect);
 
