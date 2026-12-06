@@ -13,9 +13,12 @@ const {
   validateCreateProduct,
   validateUpdateProduct,
 } = require('../validation/product.validation');
+const {
+  validateProductSearchQuery,
+} = require('../validation/productSearch.validation');
 
 router.post('/', validateCreateProduct, createProduct);
-router.get('/', getAllProducts);
+router.get('/', validateProductSearchQuery, getAllProducts);
 router.get('/:id', getProductById);
 router.put('/:id', validateUpdateProduct, updateProduct);
 router.delete('/:id', deleteProduct);
