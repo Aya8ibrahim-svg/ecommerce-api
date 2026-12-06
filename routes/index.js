@@ -4,6 +4,9 @@ const router = express.Router();
 
 const authRoutes = require("./auth.route");
 const profileRoutes = require("./profile.route");
+const productRoutes = require("./product.routes");
+const categoryRoutes = require('./category.routes');
+const subcategoryRoutes = require('./subcategory.routes'); 
 const cartRoutes = require("./cart.route");
 
 // Auth routes
@@ -14,6 +17,9 @@ router.use("/api/profile", profileRoutes);
 
 //product routes
 router.use("/api/products",productRoutes);
+//category
+router.use('/api/categories',categoryRoutes)
+router.use('/api/subcategories',subcategoryRoutes) 
 
 // Wishlist routes
 router.use("/api/wishlists", wishlistRoutes);
