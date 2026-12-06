@@ -176,13 +176,6 @@ const ClearCart = async (req, res, next) => {
     }
 };
 
-module.exports = { 
-    GetCart,
-    AddToCart, 
-    UpdateQuantity, 
-    RemoveFromCart, 
-    ClearCart 
-};
 
 
 const AVAILABLE_COUPONS = {
@@ -208,7 +201,7 @@ const AVAILABLE_COUPONS = {
     }
 }
 
-exports.applyCoupon=asyncWrapper(async(req,res)=>{
+const applyCoupon=asyncWrapper(async(req,res)=>{
     const userId=String(req.user?._id || req.user?.id || "")
     if(!userId){
         throw new AppError("Unauthorized",401,"fail")
@@ -242,7 +235,7 @@ exports.applyCoupon=asyncWrapper(async(req,res)=>{
 
 })
 
-exports.removeCoupon=asyncWrapper(async(req,res)=>{
+const removeCoupon=asyncWrapper(async(req,res)=>{
     const userId=String(req.user?._id || req.user?.id || "")
     if(!userId){
         throw new AppError("Unauthorized",401,"fail")
@@ -262,3 +255,14 @@ exports.removeCoupon=asyncWrapper(async(req,res)=>{
         cart:cart.toJSON()
     })
 })
+
+
+module.exports = { 
+    GetCart,
+    AddToCart, 
+    UpdateQuantity, 
+    RemoveFromCart, 
+    ClearCart,
+    applyCoupon,
+    removeCoupon
+};

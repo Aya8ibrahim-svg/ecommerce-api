@@ -8,6 +8,7 @@ const productRoutes = require("./product.routes");
 const categoryRoutes = require('./category.routes');
 const subcategoryRoutes = require('./subcategory.routes'); 
 const cartRoutes = require("./cart.route");
+const wishlistRoutes = require("./wishlist.route");
 
 // Auth routes
 router.use("/api/auth", authRoutes);
