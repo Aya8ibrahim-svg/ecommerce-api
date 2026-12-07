@@ -1,15 +1,22 @@
-
 const cloudinary = require("../config/cloudinary");
 
 // Upload one image to Cloudinary
 const uploadImage = async (file, folder = "products") => {
-  const result = await cloudinary.uploader.upload(
-    `data:${file.mimetype};base64,${file.buffer.toString("base64")}`,
-    {
-      folder,
-      resource_type: "image",
-    }
-  );
+  const result = await new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        resource_type: "image",
+        format: "webp",
+      },
+      (error, result) => {
+        if (error) return reject(error);
+        resolve(result);
+      },
+    );
+
+    stream.end(file.buffer);
+  });
 
   return {
     url: result.secure_url,
@@ -39,14 +46,20 @@ const deleteImage = async (publicId) => {
 };
 
 // Delete multiple images from Cloudinary
+
 const deleteImages = async (publicIds = []) => {
   if (!Array.isArray(publicIds) || publicIds.length === 0) {
     return [];
   }
 
-  return Promise.all(
-    publicIds.map((publicId) => deleteImage(publicId))
+  const results = await Promise.allSettled(
+    publicIds.map((publicId) => deleteImage(publicId)),
   );
+
+  return results.map((result, index) => ({
+    publicId: publicIds[index],
+    status: result.status,
+  }));
 };
 
 // Upload product cover and additional images
@@ -92,7 +105,7 @@ const uploadProductImages = async (files = {}) => {
 // Delete all images belonging to a product
 const deleteProductImages = async (
   imageCoverPublicId,
-  imagesPublicIds = []
+  imagesPublicIds = [],
 ) => {
   const publicIds = [
     ...(imageCoverPublicId ? [imageCoverPublicId] : []),

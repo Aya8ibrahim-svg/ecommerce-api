@@ -10,15 +10,21 @@ const {
   RemoveFromCart,
   ClearCart,
   applyCoupon,
-  removeCoupon
+  removeCoupon,
 } = require("../controllers/cart.controller");
 
-router.get("/", protect, GetCart);
-router.post("/items", protect, validate(itemBody), AddToCart);
-router.patch("/items", protect, validate(itemBody), UpdateQuantity);
-router.delete("/items/:productId", protect, validate(itemParams, "params"), RemoveFromCart);
-router.delete("/clear", protect, ClearCart);
-router.post("/coupon",protect,applyCoupon)
-router.delete("/coupon",protect,removeCoupon)
+router.use(protect);
 
-module.exports=router
+router.get("/mycart", GetCart);
+router.post("/items", validate(itemBody), AddToCart);
+router.patch("/items", validate(itemBody), UpdateQuantity);
+router.delete(
+  "/items/:productId",
+  validate(itemParams, "params"),
+  RemoveFromCart,
+);
+router.delete("/clear", ClearCart);
+router.post("/coupon", applyCoupon);
+router.delete("/coupon", removeCoupon);
+
+module.exports = router;
