@@ -8,8 +8,9 @@ if (missing.length) {
 const port = Number(process.env.EMAIL_PORT) || 587;
 const transporter = nodemailer.createTransport({
   host: process.env.EMAIL_HOST,
+  service: "gmail",
   port: Number(process.env.EMAIL_PORT),
-  secure:port === 465,
+  secure: port === 465,
   requireTLS: port !== 465,
   auth: {
     user: process.env.EMAIL_USER,
@@ -22,9 +23,17 @@ const transporter = nodemailer.createTransport({
 });
 
 const escapeHtml = (str) =>
-  String(str).replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  }[c]));
+  String(str).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[c],
+  );
 const sendOTPEmail = async (email, otp) => {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
     throw new Error("Email credentials are not configured");
@@ -44,12 +53,9 @@ const sendOTPEmail = async (email, otp) => {
       </div>
     `,
   };
-const info = await transporter.sendMail(mailOptions);
+  const info = await transporter.sendMail(mailOptions);
 
   return info;
-
 };
 
 module.exports = sendOTPEmail;
-
-

@@ -11,6 +11,7 @@ const {
   forgotPassword,
   verifyResetOtp,
   resetPassword,
+  refresh,
 } = require("../controllers/auth.controller");
 
 // Validation
@@ -42,5 +43,7 @@ router.post("/forgot-password/send-otp", otpLimiter, forgotPassword);
 router.post("/forgot-password/verify-otp", otpLimiter, verifyResetOtp);
 
 router.post("/reset-password", resetPassword);
+
+router.get("/refresh", refresh);
 
 module.exports = router;
