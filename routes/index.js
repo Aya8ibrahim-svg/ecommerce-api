@@ -9,6 +9,7 @@ const wishlistRoutes = require("./wishlist.route");
 const categoryRoutes = require('./category.routes');
 const subcategoryRoutes = require('./subcategory.routes'); 
 const cartRoutes = require("./cart.route");
+const adminRoutes = require("./admin.route");
 
 router.use("/api/auth", authRoutes);
 
@@ -24,5 +25,7 @@ router.use('/api/categories',categoryRoutes)
 router.use('/api/subcategories',subcategoryRoutes) 
 
 router.use("/api/carts", cartRoutes);
+
+router.use("/api/admin", adminRoutes);
 
 module.exports = router;
