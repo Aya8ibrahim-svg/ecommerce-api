@@ -43,6 +43,7 @@ const createProduct = async (req, res, next) => {
           (img) => img.url || img.secure_url,
         );
       }
+
     }
 
     const newProduct = await Product.create(productData);
@@ -71,6 +72,7 @@ const getAllProducts = async (req, res, next) => {
   }
 };
 
+
 const getProductById = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -91,33 +93,41 @@ const getProductById = async (req, res, next) => {
   }
 };
 
-const updateProduct = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const {
-      name,
-      description,
-      price,
-      category,
-      subcategory,
-      stock,
-      imageCover,
-      images,
-      priceAfterDiscount,
-      brand,
-    } = req.body;
-    const updateData = {
-      name,
-      description,
-      price,
-      category,
-      subcategory,
-      stock,
-      imageCover,
-      images,
-      priceAfterDiscount,
-      brand,
-    };
+
+const updateProduct = async(req,res,next)=>{
+    try{
+       const {id} = req.params;
+       const {name,description,price,category,subcategory,stock,imageCover,images,priceAfterDiscount,brand} = req.body;
+       const updateData = {name,description,price,category,subcategory,stock,imageCover,images,priceAfterDiscount,brand};
+
+       if (req.files && (req.files.imageCover?.length || req.files.images?.length)) {
+         const uploaded = await uploadProductImages(req.files);
+         if (uploaded.imageCover) {
+           updateData.imageCover = uploaded.imageCover.url || uploaded.imageCover.secure_url;
+         }
+         if (uploaded.images.length) {
+           updateData.images = uploaded.images.map((img) => img.url || img.secure_url);
+         }
+       }
+
+       Object.keys(updateData).forEach((key) => updateData[key] === undefined && delete updateData[key]);
+
+       const productUpdate = await Product.findByIdAndUpdate(id, updateData, {new:true ,runValidators:true}) 
+       if(!productUpdate){
+         return res.status(404).json({
+            message:"No Product update"
+         })  
+       } 
+       return res.status(200).json({
+            message: "Product is updated",
+            data: productUpdate            
+        });
+    }
+    catch(error) {
+        console.log(error);
+        return res.status(400).json({ error: error.message || error });
+    }  
+}
 
     if (
       req.files &&
