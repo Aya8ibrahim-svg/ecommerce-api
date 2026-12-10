@@ -1,9 +1,14 @@
 const mongoose = require("mongoose");
-const Product = require("../models/Product");
-const Category = require("../models/Category");
-const TEST_DB_URI = process.env.MONGO_TEST_URI || "mongodb://127.0.0.1:27017/ecommerce_test";
+const Product = require("../../models/Product");
+const Category = require("../../models/Category");
+const TEST_DB_URI =
+  process.env.MONGO_TEST_URI || "mongodb://127.0.0.1:27017/ecommerce_test";
 const getValidationError = async (doc) => {
-  try { await doc.validate(); } catch (err) { return err; }
+  try {
+    await doc.validate();
+  } catch (err) {
+    return err;
+  }
   return null;
 };
 const validProductData = () => ({
@@ -11,11 +16,13 @@ const validProductData = () => ({
   description: "A reliable wireless keyboard for everyday use",
   price: 500,
   category: new mongoose.Types.ObjectId(),
-  imageCover: "https://example.com/keyboard.jpg"
+  imageCover: "https://example.com/keyboard.jpg",
 });
 const createdCategoryIds = [];
 const createCategory = async () => {
-  const category = await Category.create({ name: `product-test-${new mongoose.Types.ObjectId()}` });
+  const category = await Category.create({
+    name: `product-test-${new mongoose.Types.ObjectId()}`,
+  });
   createdCategoryIds.push(category._id);
   return category;
 };
@@ -35,7 +42,9 @@ afterAll(async () => {
 describe("Product model", () => {
   describe("validation", () => {
     test("accepts valid data", async () => {
-      expect(await getValidationError(new Product(validProductData()))).toBeNull();
+      expect(
+        await getValidationError(new Product(validProductData())),
+      ).toBeNull();
     });
     test("rejects missing required fields", async () => {
       const data = validProductData();
@@ -98,10 +107,12 @@ describe("Product model", () => {
       const product = new Product({
         ...validProductData(),
         name: "  Wireless Keyboard  ",
-        description: "  A reliable wireless keyboard for everyday use  "
+        description: "  A reliable wireless keyboard for everyday use  ",
       });
       expect(product.name).toBe("Wireless Keyboard");
-      expect(product.description).toBe("A reliable wireless keyboard for everyday use");
+      expect(product.description).toBe(
+        "A reliable wireless keyboard for everyday use",
+      );
     });
     test("uses default values", () => {
       const product = new Product(validProductData());
@@ -152,7 +163,10 @@ describe("Product model", () => {
   describe("database", () => {
     test("saves product with timestamps", async () => {
       const category = await createCategory();
-      const product = await Product.create({ ...validProductData(), category: category._id });
+      const product = await Product.create({
+        ...validProductData(),
+        category: category._id,
+      });
       expect(product.createdAt).toBeInstanceOf(Date);
       expect(product.updatedAt).toBeInstanceOf(Date);
     });
