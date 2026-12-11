@@ -1,5 +1,5 @@
 const Order=require("../models/Order")
-const AppError=require("../utils/AppError")
+const AppError=require("../utils/appError")
 const mongoose=require("mongoose")
 const Product=require("../models/Product")
 const User=require("../models/User")

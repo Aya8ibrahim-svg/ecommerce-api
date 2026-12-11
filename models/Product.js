@@ -44,11 +44,7 @@ const productSchema = new mongoose.Schema(
       ],
     },
 
-    // DESIGN NOTE â€” Price representation:
-    // Stored as a non-negative finite float (e.g. 199.99 EGP).
-    // If you later switch to integer minor units (piastres, e.g. 19999),
-    // change the validator to Number.isSafeInteger, update Cart and Order
-    // models accordingly, and migrate any existing data.
+
     price: {
       type: Number,
       required: [true, 'Product price is required'],

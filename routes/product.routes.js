@@ -4,6 +4,9 @@ const {
   getProductById,
   updateProduct,
   deleteProduct,
+  addProductReview,
+  getProductReviews,
+  deleteProductReview,
 } = require("../controllers/productController");
 const {
   validateCreateProduct,
@@ -46,5 +49,9 @@ router.put(
   updateProduct,
 );
 router.delete("/:id", protect, adminOnly, deleteProduct);
+
+router.post("/:id/reviews", protect, addProductReview);
+router.get("/:id/reviews", getProductReviews);
+router.delete("/:id/reviews/:rid", protect, deleteProductReview);
 
 module.exports = router;
