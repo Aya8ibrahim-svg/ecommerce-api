@@ -50,9 +50,30 @@ const validateCreateProduct = (req, res, next) => {
     return res.status(400).json({
       message: result.error.details[0].message,
     });
+ feat/testing-endpoint-modification
   }
 
   return next();
+};
+
+const validateUpdateProduct = (req, res, next) => {
+  const result = updateProductSchema.validate(req.body);
+
+  if (result.error) {
+    return res.status(400).json({
+      message: result.error.details[0].message,
+    });
+
+ dev
+  }
+
+  return next();
+};
+
+ feat/testing-endpoint-modification
+module.exports = {
+  validateCreateProduct,
+  validateUpdateProduct,
 };
 
 const validateUpdateProduct = (req, res, next) => {
@@ -71,3 +92,4 @@ module.exports = {
   validateCreateProduct,
   validateUpdateProduct,
 };
+ dev

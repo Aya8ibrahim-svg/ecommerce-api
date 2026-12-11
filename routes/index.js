@@ -10,12 +10,21 @@ const categoryRoutes = require('./category.routes');
 const subcategoryRoutes = require('./subcategory.routes');
 const adminRoutes = require('./admin.routes');
 const cartRoutes = require("./cart.route");
+ feat/testing-endpoint-modification
+
+router.use("/api/auth", authRoutes);
+=======
+ dev
 
 const adminRoutes = require("./admin.route");
+
+ feat/testing-endpoint-modification
+router.use("/api/products",productRoutes);
 
 const userRoutes = require("./user.route");
 const paymentRoutes = require("./payment.routes");
 
+ dev
 
 router.use("/api/auth", authRoutes);
 router.use("/api/profile", profileRoutes);
@@ -29,6 +38,13 @@ router.use("/api/carts", cartRoutes);
 router.use("/api/users", userRoutes);
 router.use("/payments", paymentRoutes);
 
+ feat/testing-endpoint-modification
+router.use('/api/categories',categoryRoutes);
+
+router.use('/api/admin', adminRoutes);
+
+router.use('/api/subcategories',subcategoryRoutes) ;
+
  feature/admin-carts-wishlists
 
 router.use("/api/admin", adminRoutes);
@@ -36,6 +52,7 @@ router.use("/api/admin", adminRoutes);
 module.exports = router;
 
 module.exports = router;
+ dev
 
 
 module.exports = router;
