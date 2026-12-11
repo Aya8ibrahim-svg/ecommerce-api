@@ -6,9 +6,19 @@ const cookieParser = require("cookie-parser");
 const connectDB = require("./DB/connection.js");
 const errorHandler = require("./middleware/errorHandler");
 const router = require("./routes/index.js");
+const stripeWebhook = require(
+  "./controllers/webhook.controller"
+);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Stripe Webhook BEFORE express.json()
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  stripeWebhook
+);
 
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:3000,http://localhost:5000")
   .split(",")
