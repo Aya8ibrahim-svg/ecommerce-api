@@ -195,8 +195,6 @@ const updateProduct = async (req, res, next) => {
   }
 };
 
- dev
-
 const deleteProduct = async (req, res, next) => {
   try {
     const { id } = req.params;

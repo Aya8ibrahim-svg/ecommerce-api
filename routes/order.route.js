@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
 const validate = require('../middleware/validate');
+const { createOrderBody, validateOrderId } = require('../validation/order.validation');
 const {
   createOrder,
   getMyOrders,
