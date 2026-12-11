@@ -224,6 +224,7 @@ describe("POST /users/add", () => {
       body: { ...newUser(), ...change },
     });
     expect(res.status).toBe(400);
+    expect(res.data.message).toBe("Validation failed.");
     expect(await User.countDocuments({ username: "newuser1" })).toBe(0);
   });
 });
@@ -275,11 +276,24 @@ describe("PATCH /users/:id", () => {
     const before = await User.findById(customer._id).select("+password");
     const res = await api("PATCH", `/${customer._id}`, {
       token: adminToken,
-      body: { password: "Hack@1234" },
+      body: { password: "Hack@1234", phone: "01011111111" },
     });
     expect(res.status).toBe(200);
     const after = await User.findById(customer._id).select("+password");
     expect(after.password).toBe(before.password);
+  });
+
+  test("empty body returns 400", async () => {
+    const res = await api("PATCH", `/${customer._id}`, { token: adminToken, body: {} });
+    expect(res.status).toBe(400);
+  });
+
+  test("only unknown fields returns 400", async () => {
+    const res = await api("PATCH", `/${customer._id}`, {
+      token: adminToken,
+      body: { password: "Hack@1234" },
+    });
+    expect(res.status).toBe(400);
   });
 
   test("response has no password", async () => {
