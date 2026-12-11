@@ -1,14 +1,12 @@
 const Joi = require('joi');
 
 const addToCartSchema = Joi.object({
-  product: Joi.string().trim().hex().length(24).required(),
-  name: Joi.string().trim().min(1).max(200).required(),
+  productId: Joi.string().trim().pattern(/^[0-9a-fA-F]{24}$/).hex().length(24).required(),
   quantity: Joi.number().integer().min(1).required(),
-  price: Joi.number().min(0).required(),
-  image: Joi.string().trim().uri({ scheme: ['http', 'https'] }).required(),
 });
 
 const updateCartItemSchema = Joi.object({
+  productId: Joi.string().trim().pattern(/^[0-9a-fA-F]{24}$/).hex().length(24).required(),
   quantity: Joi.number().integer().min(1).required(),
 });
 

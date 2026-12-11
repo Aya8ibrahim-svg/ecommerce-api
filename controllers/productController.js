@@ -121,6 +121,7 @@ const updateProduct = async (req, res, next) => {
       brand,
     };
 
+ feat/testing-endpoint-modification
     if (
       req.files &&
       (req.files.imageCover?.length || req.files.images?.length)
@@ -159,6 +160,8 @@ const updateProduct = async (req, res, next) => {
     return res.status(400).json({ error: error.message || error });
   }
 };
+
+ dev
 
 const deleteProduct = async (req, res, next) => {
   try {
