@@ -20,7 +20,6 @@ app.post(
   stripeWebhook
 );
 
-<<<<<<< HEAD
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:3000,http://localhost:5000")
   .split(",")
   .map((origin) => origin.trim());
@@ -36,9 +35,6 @@ app.use(
     credentials: true,
   })
 );
-=======
-app.use(cors());
->>>>>>> 62c2eae801d4d55d63d81bd06d8cacdcd5b63b8c
 app.use(morgan("dev"));
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
