@@ -35,14 +35,14 @@ router.post("/register/send-otp", otpLimiter, validateRegister, register);
 router.post("/register/verify-otp", otpLimiter, verifyRegisterOtp);
 
 // Login
-router.post("/login", login);
+router.post("/login", otpLimiter, login);
 
 // Password Reset
 router.post("/forgot-password/send-otp", otpLimiter, forgotPassword);
 
 router.post("/forgot-password/verify-otp", otpLimiter, verifyResetOtp);
 
-router.post("/reset-password", resetPassword);
+router.post("/reset-password", otpLimiter, resetPassword);
 
 router.get("/refresh", refresh);
 

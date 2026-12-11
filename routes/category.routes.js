@@ -15,10 +15,13 @@ const {
 } = require('../validation/category.validation')
 
 
-router.post('/', validateCreateCategory, createCategory);
+const { protect } = require('../middleware/auth');
+const adminOnly = require('../middleware/adminOnly');
+
+router.post('/', protect, adminOnly, validateCreateCategory, createCategory);
 router.get('/', getAllCategories);
 router.get('/:id', getCategoryById);
-router.patch('/:id', validateUpdateCategory, updateCategory);
-router.delete('/:id', deleteCategory);
+router.patch('/:id', protect, adminOnly, validateUpdateCategory, updateCategory);
+router.delete('/:id', protect, adminOnly, deleteCategory);
 
 module.exports = router;

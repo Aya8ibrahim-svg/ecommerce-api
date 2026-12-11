@@ -21,10 +21,14 @@ const mapUploadedFilesToBody = (req, res, next) => {
   }
   return next();
 };
+const { protect } = require("../middleware/auth");
+const adminOnly = require("../middleware/adminOnly");
 const router = express.Router();
 
 router.post(
   "/",
+  protect,
+  adminOnly,
   uploadProductImages,
   mapUploadedFilesToBody,
   validateCreateProduct,
@@ -34,11 +38,13 @@ router.get("/", validateProductSearchQuery, getAllProducts);
 router.get("/:id", getProductById);
 router.put(
   "/:id",
+  protect,
+  adminOnly,
   uploadProductImages,
   mapUploadedFilesToBody,
   validateUpdateProduct,
   updateProduct,
 );
-router.delete("/:id", deleteProduct);
+router.delete("/:id", protect, adminOnly, deleteProduct);
 
 module.exports = router;
