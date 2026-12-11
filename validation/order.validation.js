@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 const Joi = require('joi');
 
 const text = (label, max) =>
@@ -35,6 +36,11 @@ const createOrderBody = Joi.object({
 
 const orderIdSchema = Joi.object({
   id: Joi.string().hex().length(24).required(),
+=======
+const joi = require('joi');
+const orderIdSchema = joi.object({
+  id: joi.string().hex().length(24).required(),
+>>>>>>> 62c2eae801d4d55d63d81bd06d8cacdcd5b63b8c
 });
 
 const validateOrderId = (req, res, next) => {
@@ -46,7 +52,14 @@ const validateOrderId = (req, res, next) => {
     });
   }
 
+<<<<<<< HEAD
   return next();
 };
 
 module.exports = { createOrderBody, validateOrderId };
+=======
+  next();
+};
+
+module.exports = { validateOrderId };
+>>>>>>> 62c2eae801d4d55d63d81bd06d8cacdcd5b63b8c

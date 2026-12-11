@@ -122,6 +122,7 @@ const updateProduct = async (req, res, next) => {
       brand,
     };
 
+<<<<<<< HEAD
 
     const updateProduct = async (req, res, next) => {
       try {
@@ -159,6 +160,9 @@ const updateProduct = async (req, res, next) => {
     }
 
     feat / testing - endpoint - modification
+=======
+ feat/testing-endpoint-modification
+>>>>>>> 62c2eae801d4d55d63d81bd06d8cacdcd5b63b8c
     if (
       req.files &&
       (req.files.imageCover?.length || req.files.images?.length)
@@ -197,6 +201,8 @@ const updateProduct = async (req, res, next) => {
     return res.status(400).json({ error: error.message || error });
   }
 };
+
+ dev
 
 const deleteProduct = async (req, res, next) => {
   try {
