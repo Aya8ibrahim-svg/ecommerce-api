@@ -1,11 +1,8 @@
 const Cart = require("../models/Cart");
 const Product = require("../models/Product") ;
 const Wishlist = require("../models/Wishlist");
-<<<<<<< HEAD
 const Order = require("../models/Order");
 const User = require("../models/User");
-=======
->>>>>>> 62c2eae801d4d55d63d81bd06d8cacdcd5b63b8c
 const asyncWrapper = require("../utils/asyncwrapper");
 
 const getPagination = (query) =>{
@@ -143,7 +140,6 @@ const getWishlistStats = asyncWrapper(async(req,res,next)=>{
     });
 });
 
-<<<<<<< HEAD
 const getDashboardStats = asyncWrapper(async (req, res, next) => {
   const now = new Date();
   const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -250,14 +246,8 @@ const getDashboardStats = asyncWrapper(async (req, res, next) => {
 });
 
 module.exports = {
-    getAllCarts,
-    getAllWishlists,
-    getWishlistStats,
-    getDashboardStats
-=======
-module.exports = {
-    getAllCarts,
-    getAllWishlists,
-    getWishlistStats
->>>>>>> 62c2eae801d4d55d63d81bd06d8cacdcd5b63b8c
+  getAllCarts,
+  getAllWishlists,
+  getWishlistStats,
+  getDashboardStats,
 };

@@ -2,11 +2,6 @@ const mongoose = require('mongoose');
 const CartModel = require('../models/Cart');
 const Order = require("../models/Order");
 const Product = require("../models/Product");
-<<<<<<< HEAD
-const AppError = require('../utils/appError');
-=======
-const AppError = require('../utils/AppError');
->>>>>>> 62c2eae801d4d55d63d81bd06d8cacdcd5b63b8c
 const asyncWrapper = require('../utils/asyncwrapper');
 const { toPiasters } = require('../utils/mony');
 
