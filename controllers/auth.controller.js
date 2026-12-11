@@ -7,9 +7,9 @@ const User = require("../models/User");
 const OTP = require("../models/OTP.model");
 const ResetPasswordToken = require("../models/ResetPasswordToken");
 
-const AppError = require("../utils/appError");
+const AppError = require("../utils/AppError");
 const sendEmail = require("../utils/email");
-const asyncWrapper = require("../utils/asyncWrapper");
+const asyncWrapper = require("../utils/asyncwrapper");
 
 // Configuration
 
@@ -17,6 +17,13 @@ const OTP_EXPIRES_IN_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const RESET_TOKEN_EXPIRES_IN_MS = 5 * 60 * 1000;
+
+const cookiesOption = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "Strict",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
 
 // Shared Helpers
 
@@ -26,22 +33,30 @@ const normalizeEmail = (email) =>
 const createOtp = () => crypto.randomInt(100000, 1000000).toString();
 
 const createResetToken = () => crypto.randomBytes(32).toString("hex");
-
 const hashValue = (value) => bcrypt.hash(value, 12);
 
 const compareValue = (value, hashedValue) => bcrypt.compare(value, hashedValue);
 
-const getJwtSecret = () => process.env.JWT_SECRET_KEY || process.env.JWT_SECRET;
-
 const createAccessToken = (user) => {
-  const secret = getJwtSecret();
+  const secret = process.env.JWT_ACCESS_TOKEN;
+
+  if (!secret) {
+    throw new AppError("JWT secret is not configured.", 500, "error");
+  }
+
+  return jwt.sign({ id: user._id, role: user.role }, secret, {
+    expiresIn: process.env.JWT_ACCESS_TOKEN_EXPIRE || "15m",
+  });
+};
+const createRefreshToken = (user) => {
+  const secret = process.env.JWT_REFRESH_TOKEN;
 
   if (!secret) {
     throw new AppError("JWT secret is not configured.", 500, "error");
   }
 
   return jwt.sign({ id: user._id }, secret, {
-    expiresIn: process.env.JWT_EXPIRES_IN || process.env.JWT_EXPIRE || "7d",
+    expiresIn: process.env.JWT_ACCESS_REFRESH_EXPIRE || "7d",
   });
 };
 
@@ -304,6 +319,7 @@ exports.register = asyncWrapper(async (req, res, next) => {
       await OTP.deleteOne({
         _id: otpRecord._id,
       });
+      console.log(emailError);
 
       return sendError(
         next,
@@ -340,10 +356,6 @@ exports.verifyRegisterOtp = asyncWrapper(async (req, res, next) => {
 
     if (!email || !/^\d{6}$/.test(otp)) {
       return sendError(next, "A valid email and 6-digit OTP are required.");
-    }
-
-    if (!getJwtSecret()) {
-      return sendError(next, "JWT secret is not configured.", 500, "error");
     }
 
     const otpRecord = await verifyOtpCode({
@@ -432,12 +444,9 @@ exports.verifyRegisterOtp = asyncWrapper(async (req, res, next) => {
       await session.endSession();
     }
 
-    const token = createAccessToken(activatedUser);
-
     return res.status(200).json({
       success: true,
       message: "Email verified and account activated successfully.",
-      token,
       user: {
         id: activatedUser._id,
         username: activatedUser.username,
@@ -465,12 +474,11 @@ exports.login = asyncWrapper(async (req, res, next) => {
     return sendError(next, "Email and password are required.");
   }
 
-  const user = await User.findOne({ email }).select("+password");
+  const user = await User.findOne({ email }).select("+password +refreshTokens");
 
   if (!user) {
     return sendError(next, "Invalid email or password.", 401);
   }
-
   const isPasswordValid = await compareValue(password, user.password);
 
   if (!isPasswordValid) {
@@ -481,12 +489,16 @@ exports.login = asyncWrapper(async (req, res, next) => {
     return sendError(next, "Please verify your email first.", 403);
   }
 
-  const token = createAccessToken(user);
+  const accessToken = createAccessToken(user);
+  const refreshToken = createRefreshToken(user);
+  user.refreshTokens.push(refreshToken);
+  await user.save();
+  res.cookie("jwt", refreshToken, cookiesOption);
 
   return res.status(200).json({
     success: true,
     message: "Login successful.",
-    token,
+    accessToken,
     user: {
       id: user._id,
       username: user.username,
@@ -744,6 +756,75 @@ exports.resetPassword = asyncWrapper(async (req, res, next) => {
 
   return res.status(200).json({
     success: true,
-    message: "Password updated successfully.",
+    message:
+      "Password updated successfully. Please log in with your new password.",
   });
+});
+
+exports.refresh = asyncWrapper(async (req, res, next) => {
+  const cookies = req.cookies;
+  if (!cookies?.jwt) {
+    throw new AppError(
+      "Refresh token not provided. Please login again.",
+      401,
+      "fail",
+    );
+  }
+  const refreshToken = cookies.jwt;
+  const userCookie = await User.findOne({
+    refreshTokens: refreshToken,
+  });
+  if (!userCookie) {
+    throw new AppError(
+      "Invalid or expired refresh session. Please login again.",
+      403,
+      "fail",
+    );
+  }
+  jwt.verify(
+    refreshToken,
+    process.env.JWT_REFRESH_TOKEN,
+    async (err, decoded) => {
+      if (err) {
+        console.log(err);
+        return next(
+          new AppError(
+            "Invalid or expired refresh token. Please login again.",
+            403,
+            "fail",
+          ),
+        );
+      }
+
+      const userVerified = await User.findById(decoded.id);
+      if (!userVerified) {
+        next(new AppError("User not found. Please login again.", 404, "fail"));
+      }
+
+      if (userVerified._id.toString() !== userCookie._id.toString()) {
+        next(
+          new AppError("Session mismatch. Please login again.", 403, "fail"),
+        );
+      }
+
+      const accessToken = jwt.sign(
+        {
+          _id: userVerified._id,
+          role: userVerified.role,
+        },
+        process.env.JWT_ACCESS_TOKEN,
+        { expiresIn: process.env.JWT_ACCESS_TOKEN_EXPIRE || "15m" },
+      );
+
+      res.status(200).json({
+        status: "success",
+        code: 200,
+        message: "Session restored successfully",
+        data: {
+          user: userVerified,
+          accessToken,
+        },
+      });
+    },
+  );
 });
