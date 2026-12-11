@@ -1,8 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { protect } = require("../middleware/auth");
-const validate = require("../middleware/validate");
-const { itemBody, itemParams } = require("../validation/cart.validator");
+const {validateAddToCart, validateUpdateCartItem, validateApplyCoupon} = require("../validation/cart.validation");
 const {
   AddToCart,
   GetCart,
@@ -16,15 +15,11 @@ const {
 router.use(protect);
 
 router.get("/mycart", GetCart);
-router.post("/items", validate(itemBody), AddToCart);
-router.patch("/items", validate(itemBody), UpdateQuantity);
-router.delete(
-  "/items/:productId",
-  validate(itemParams, "params"),
-  RemoveFromCart,
-);
+router.post("/items", validateAddToCart, AddToCart);
+router.patch("/items", validateUpdateCartItem, UpdateQuantity);
+router.delete("/items/:productId",RemoveFromCart);
 router.delete("/clear", ClearCart);
-router.post("/coupon", applyCoupon);
+router.post("/coupon", validateApplyCoupon, applyCoupon);
 router.delete("/coupon", removeCoupon);
 
 module.exports = router;
